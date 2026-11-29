@@ -16,7 +16,8 @@ import {
   Wallet,
   Bot,
   Network,
-  Layers
+  Layers,
+  Warehouse
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 
@@ -97,6 +98,7 @@ export default function Sidebar({ isOpen, onClose }) {
         {
           label: 'إدارة المخزون والخدمات',
           items: [
+            { to: '/admin/inventory/warehouses', label: 'إدارة المستودعات', icon: Warehouse, permission: 'Inventory.View' },
             { to: '/admin/inventory/hierarchy', label: 'شجرة المستودعات', icon: Network, permission: 'Inventory.View' },
             { to: '/admin/inventory/batches', label: 'إدارة الدفعات والصلاحية', icon: Layers, permission: 'Inventory.ManageBatches' },
             { to: '/admin/inventory/adjust', label: 'تسوية المخزون', icon: SlidersHorizontal, permission: 'Inventory.Adjust' },

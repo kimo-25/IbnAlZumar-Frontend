@@ -48,6 +48,7 @@ import AdminRemindersPage from './pages/Catalog/AdminRemindersPage'
 import InventoryAdjustPage from './pages/Inventory/InventoryAdjustPage'
 import InventoryTransferPage from './pages/Inventory/InventoryTransferPage'
 import WarehouseHierarchyView from './pages/Inventory/WarehouseHierarchyView'
+import WarehousesPage from './pages/Inventory/WarehousesPage'
 import BatchesManagementPage from './pages/Inventory/BatchesManagementPage'
 import CustomersPage from './pages/Customers/CustomersPage'
 import PurchasingPage from './pages/Purchasing/PurchasingPage'
@@ -222,6 +223,7 @@ export default function App() {
           <Route path="inventory/adjust" element={<InventoryAdjustPage />} />
           <Route path="inventory/transfer" element={<InventoryTransferPage />} />
           <Route path="inventory/hierarchy" element={<WarehouseHierarchyView />} />
+          <Route path="inventory/warehouses" element={<ProtectedRoute permission="Inventory.View"><WarehousesPage /></ProtectedRoute>} />
           <Route path="inventory/batches" element={<BatchesManagementPage />} />
 
           <Route path="customers" element={<CustomersPage />} />

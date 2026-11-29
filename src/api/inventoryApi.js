@@ -1,15 +1,40 @@
 // File: src/api/inventoryApi.js
 import axiosInstance from './axiosInstance'
 
-/** GET /api/Inventory/warehouses */
-export async function getWarehouses() {
+/**
+ * GET /api/Inventory/warehouses
+ * includeInactive=true → كمان المخازن المعطّلة (لصفحة إدارة المستودعات).
+ */
+export async function getWarehouses({ includeInactive = false } = {}) {
   try {
-    const res = await axiosInstance.get('/Inventory/warehouses')
+    const res = await axiosInstance.get('/Inventory/warehouses', {
+      params: includeInactive ? { includeInactive: true } : undefined
+    })
     return res.data
   } catch (error) {
     console.warn('[Inventory API] Failed to fetch warehouses:', error)
     return []
   }
+}
+
+/**
+ * POST /api/Inventory/warehouses → 201 + WarehouseDto
+ * @param {{ name:string, code?:string|null, address?:string|null, tier?:number|null, parentWarehouseId?:number|null }} dto
+ * tier: 1 = MainCentral · 2 = RegionalBranch · 3 = PosShelfLocation (فاضي = يتحدد من المخزن الأب)
+ */
+export async function createWarehouse(dto) {
+  const response = await axiosInstance.post('/Inventory/warehouses', dto)
+  return response.data
+}
+
+/**
+ * PUT /api/Inventory/warehouses/{id} — تعديل البيانات أو تفعيل/تعطيل (isActive)
+ * @param {number} id
+ * @param {{ name:string, code?:string|null, address?:string|null, tier?:number|null, parentWarehouseId?:number|null, isActive:boolean }} dto
+ */
+export async function updateWarehouse(id, dto) {
+  const response = await axiosInstance.put(`/Inventory/warehouses/${id}`, dto)
+  return response.data
 }
 
 /**

@@ -8,11 +8,17 @@ import {
   AlertTriangle,
   Warehouse as WarehouseIcon,
   ChevronDown,
-  PackagePlus
+  PackagePlus,
+  Plus
 } from 'lucide-react'
 import { getWarehouses, getStockLevels, transferStock } from '../../api/inventoryApi'
+import { useAuth } from '../../context/AuthContext'
+import WarehouseFormModal from '../../components/inventory/WarehouseFormModal'
 
 export default function InventoryTransferPage() {
+  const { hasPermission } = useAuth()
+  const canManageWarehouses = hasPermission('Inventory.ManageWarehouses')
+  const [warehouseModalOpen, setWarehouseModalOpen] = useState(false)
   const [warehouses, setWarehouses] = useState([])
   const [fromWarehouseId, setFromWarehouseId] = useState('')
   const [toWarehouseId, setToWarehouseId] = useState('')
@@ -56,6 +62,15 @@ export default function InventoryTransferPage() {
   }, [fromWarehouseId, toWarehouseId])
 
   const sameWarehouse = fromWarehouseId && toWarehouseId && fromWarehouseId === toWarehouseId
+
+  // بعد حفظ مخزن جديد من المودال: نحدّث القائمة ونختاره كوجهة تلقائياً
+  async function handleWarehouseSaved(saved) {
+    setWarehouseModalOpen(false)
+    const data = await getWarehouses()
+    const list = Array.isArray(data) ? data : []
+    setWarehouses(list.some((w) => w.id === saved.id) ? list : [...list, saved])
+    setToWarehouseId(String(saved.id))
+  }
 
   function addLine(product) {
     if (product.quantityOnHand <= 0) return
@@ -172,9 +187,20 @@ export default function InventoryTransferPage() {
                 </div>
               </div>
               <div>
-                <label className="text-xs font-bold text-ink-soft mb-1.5 flex items-center gap-1.5">
-                  <WarehouseIcon size={13} /> إلى مستودع (الوجهة)
-                </label>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-ink-soft flex items-center gap-1.5">
+                    <WarehouseIcon size={13} /> إلى مستودع (الوجهة)
+                  </label>
+                  {canManageWarehouses && (
+                    <button
+                      type="button"
+                      onClick={() => setWarehouseModalOpen(true)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-100"
+                    >
+                      <Plus size={12} /> إضافة مخزن
+                    </button>
+                  )}
+                </div>
                 <div className="relative">
                   <select
                     value={toWarehouseId}
@@ -349,6 +375,15 @@ export default function InventoryTransferPage() {
           )}
         </div>
       </form>
+
+      <WarehouseFormModal
+        open={warehouseModalOpen}
+        warehouse={null}
+        warehouses={warehouses}
+        defaultTier={transferType === 'DailyMorning' ? 3 : ''}
+        onClose={() => setWarehouseModalOpen(false)}
+        onSaved={handleWarehouseSaved}
+      />
     </div>
   )
 }
