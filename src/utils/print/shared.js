@@ -34,13 +34,14 @@ export function buildDocumentHeader({ storeName = 'ابن الزمر — Ibn Al-
   `
 }
 
-export function buildItemsTable(items) {
+export function buildItemsTable(items, sourceWarehouseName) {
   const rows = (items || [])
     .map((item) => {
       const lineTotal = (Number(item.unitPrice) || 0) * (Number(item.quantity) || 0)
+      const warehouseName = item.sourceWarehouseName || sourceWarehouseName
       return `
         <tr>
-          <td>${escapeHtml(item.name)}${item.hasWarranty ? `<div class="warranty">${escapeHtml(item.isLifetimeWarranty ? 'ضمان مدى الحياة' : `ضمان ${item.warrantyMonths || ''} شهر${item.warrantyEndDate ? ` — ينتهي ${String(item.warrantyEndDate).slice(0, 10)}` : ''}`)}</div>` : ''}</td>
+          <td>${escapeHtml(item.name)}${warehouseName ? `<div class="warranty">المستودع: ${escapeHtml(warehouseName)}</div>` : ''}${item.hasWarranty ? `<div class="warranty">${escapeHtml(item.isLifetimeWarranty ? 'ضمان مدى الحياة' : `ضمان ${item.warrantyMonths || ''} شهر${item.warrantyEndDate ? ` — ينتهي ${String(item.warrantyEndDate).slice(0, 10)}` : ''}`)}</div>` : ''}</td>
           <td class="num">${escapeHtml(item.quantity)}</td>
           <td class="num">${formatMoney(item.unitPrice)}</td>
           <td class="num">${formatMoney(lineTotal)}</td>

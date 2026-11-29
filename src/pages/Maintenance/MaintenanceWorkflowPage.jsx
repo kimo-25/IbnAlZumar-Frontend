@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { LayoutGrid, Table as TableIcon, Loader2, AlertCircle, RefreshCw, Wrench, Plus } from 'lucide-react'
 import { getMaintenanceTickets, getTechnicians } from '../../api/maintenanceWorkflowApi'
 import { getCustomers } from '../../api/adminApi'
+import { useAuth } from '../../context/AuthContext'
 import {
   KANBAN_COLUMNS,
   ALL_STATUSES,
@@ -11,6 +12,27 @@ import {
 } from '../../utils/maintenance/statusMachine'
 import MaintenanceTicketDrawer from '../../components/operations/MaintenanceTicketDrawer'
 import CreateMaintenanceTicketModal from '../../components/operations/CreateMaintenanceTicketModal'
+import MaintenancePermitsTab from '../../components/operations/MaintenancePermitsTab'
+
+function TicketBadges({ ticket }) {
+  const source = String(ticket.source || '').toLowerCase()
+  return (
+    <div className="mt-2 flex flex-wrap gap-1">
+      {source && (
+        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+          source === 'online' ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+        }`}>
+          {source === 'online' ? 'أونلاين' : 'المحل'}
+        </span>
+      )}
+      {ticket.isQuickPartSale && (
+        <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+          بيع قطع سريع
+        </span>
+      )}
+    </div>
+  )
+}
 
 function TicketCard({ ticket, onOpen }) {
   const color = MAINTENANCE_STATUS_COLORS[ticket.status]
@@ -29,6 +51,7 @@ function TicketCard({ ticket, onOpen }) {
         )}
       </div>
       <div className="mt-1 truncate font-bold text-ink">{ticket.customerName || 'عميل غير مسجل'}</div>
+      <TicketBadges ticket={ticket} />
       <p className="mt-0.5 line-clamp-2 text-ink-soft" dir="auto">{ticket.problemDescription}</p>
       {ticket.assignedTechnicianName && (
         <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-canvas px-2 py-0.5 text-[10px] font-bold text-ink-soft">
@@ -46,11 +69,15 @@ function TicketCard({ ticket, onOpen }) {
 }
 
 export default function MaintenanceWorkflowPage() {
+  const { hasPermission } = useAuth()
+  const [activeTab, setActiveTab] = useState('tickets')
   const [view, setView] = useState('kanban') // 'kanban' | 'table'
   const [tickets, setTickets] = useState([])
   const [technicians, setTechnicians] = useState([])
   const [statusFilter, setStatusFilter] = useState('')
   const [technicianFilter, setTechnicianFilter] = useState('')
+  const [sourceFilter, setSourceFilter] = useState('All')
+  const [createdByUserIdFilter, setCreatedByUserIdFilter] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [selectedTicket, setSelectedTicket] = useState(null)
@@ -58,11 +85,14 @@ export default function MaintenanceWorkflowPage() {
   const [showCreateModal, setShowCreateModal] = useState(false)
 
   useEffect(() => {
-    loadTickets()
     getTechnicians().then(setTechnicians).catch(() => {})
     getCustomers().then((data) => setCustomers(Array.isArray(data) ? data : (data.items || data.data || []))).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    loadTickets()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, technicianFilter])
+  }, [statusFilter, technicianFilter, sourceFilter, createdByUserIdFilter])
 
   async function loadTickets() {
     setLoading(true)
@@ -71,9 +101,11 @@ export default function MaintenanceWorkflowPage() {
       const data = await getMaintenanceTickets({
         status: statusFilter || undefined,
         technicianId: technicianFilter || undefined,
+        source: sourceFilter,
+        createdByUserId: createdByUserIdFilter || undefined,
         pageSize: 200,
       })
-      setTickets(data.items || [])
+      setTickets(Array.isArray(data) ? data : (data?.items || data?.data || data?.$values || []))
     } catch (err) {
       setError(err?.message || 'تعذر تحميل طلبات الصيانة.')
     } finally {
@@ -107,6 +139,8 @@ export default function MaintenanceWorkflowPage() {
         partsCount: (updated.partUsages || []).length,
         createdAt: updated.createdAt,
         scheduledDate: updated.scheduledDate,
+        source: updated.source,
+        isQuickPartSale: updated.isQuickPartSale,
       }
       return exists ? prev.map((t) => (t.id === updated.id ? listItem : t)) : [listItem, ...prev]
     })
@@ -121,6 +155,28 @@ export default function MaintenanceWorkflowPage() {
         </h1>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('tickets')}
+            className={`rounded-xl px-3 py-2 text-xs font-bold ${activeTab === 'tickets' ? 'bg-emerald-600 text-white' : 'border border-border bg-surface text-ink-soft'}`}
+          >
+            طلبات الصيانة
+          </button>
+          {hasPermission('MaintenancePermits.View') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('permits')}
+              className={`rounded-xl px-3 py-2 text-xs font-bold ${activeTab === 'permits' ? 'bg-emerald-600 text-white' : 'border border-border bg-surface text-ink-soft'}`}
+            >
+              أذونات التسليم (عهدة الفنيين)
+            </button>
+          )}
+        </div>
+      </div>
+
+      {activeTab === 'tickets' && (
+        <>
+        <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={() => setShowCreateModal(true)}
@@ -141,6 +197,22 @@ export default function MaintenanceWorkflowPage() {
               </option>
             ))}
           </select>
+
+          <select
+            value={sourceFilter}
+            onChange={(e) => setSourceFilter(e.target.value)}
+            className="rounded-xl border border-border bg-surface px-3 py-2 text-xs font-bold text-ink outline-none focus:border-emerald-500"
+          >
+            <option value="All">كل المصادر</option>
+            <option value="Online">أونلاين</option>
+            <option value="InStore">المحل</option>
+          </select>
+          <input
+            value={createdByUserIdFilter}
+            onChange={(e) => setCreatedByUserIdFilter(e.target.value)}
+            placeholder="معرّف منشئ الطلب"
+            className="w-40 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-bold text-ink outline-none focus:border-emerald-500"
+          />
 
           <select
             value={technicianFilter}
@@ -187,7 +259,6 @@ export default function MaintenanceWorkflowPage() {
             </button>
           </div>
         </div>
-      </div>
 
       {error && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
@@ -236,6 +307,7 @@ export default function MaintenanceWorkflowPage() {
                   <th className="p-3">العميل</th>
                   <th className="p-3">وصف العطل</th>
                   <th className="p-3">الفني</th>
+                  <th className="p-3">المصدر</th>
                   <th className="p-3">الحالة</th>
                   <th className="p-3">التكلفة</th>
                   <th className="p-3">تاريخ الإنشاء</th>
@@ -244,7 +316,7 @@ export default function MaintenanceWorkflowPage() {
               <tbody className="divide-y divide-border">
                 {tickets.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-ink-soft">
+                    <td colSpan={8} className="py-12 text-center text-ink-soft">
                       لا توجد طلبات مطابقة
                     </td>
                   </tr>
@@ -261,6 +333,7 @@ export default function MaintenanceWorkflowPage() {
                         <td className="p-3 font-bold text-ink">{ticket.customerName || 'عميل غير مسجل'}</td>
                         <td className="max-w-xs truncate p-3 text-ink-soft" dir="auto">{ticket.problemDescription}</td>
                         <td className="p-3 text-ink-soft">{ticket.assignedTechnicianName || '-'}</td>
+                        <td className="p-3"><TicketBadges ticket={ticket} /></td>
                         <td className="p-3">
                           <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${color.bg} ${color.text} ${color.border}`}>
                             {MAINTENANCE_STATUS_LABELS[ticket.status]}
@@ -294,6 +367,10 @@ export default function MaintenanceWorkflowPage() {
         customers={customers}
         onCreated={loadTickets}
       />
+      </>
+      )}
+
+      {activeTab === 'permits' && <MaintenancePermitsTab technicians={technicians} />}
     </div>
   )
 }

@@ -80,10 +80,11 @@ export async function adjustStock({ productId, warehouseId, quantityChange, reas
 }
 
 /** POST /api/Inventory/transfer */
-export async function transferStock({ fromWarehouseId, toWarehouseId, notes, items }) {
+export async function transferStock({ fromWarehouseId, toWarehouseId, transferType = 'Standard', notes, items }) {
   const response = await axiosInstance.post('/Inventory/transfer', {
     fromWarehouseId,
     toWarehouseId,
+    transferType,
     notes,
     items
   })

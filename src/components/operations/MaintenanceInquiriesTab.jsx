@@ -1,5 +1,4 @@
 // File: src/components/operations/MaintenanceInquiriesTab.jsx
-import { useMemo, useState } from 'react'
 import { Loader2, AlertCircle, Wrench, ImageOff, ClipboardEdit } from 'lucide-react'
 import { formatCurrency } from '../../utils/catalog'
 import { handleImageError } from '../../utils/imageHelper'
@@ -51,13 +50,8 @@ function MaintenanceImageGallery({ imageUrls, onReview }) {
   )
 }
 
-export default function MaintenanceInquiriesTab({ requests, loading, error, onReview }) {
-  const [statusFilter, setStatusFilter] = useState('all')
-
-  const filtered = useMemo(() => {
-    if (statusFilter === 'all') return requests
-    return requests.filter((r) => Number(r.status) === Number(statusFilter))
-  }, [requests, statusFilter])
+export default function MaintenanceInquiriesTab({ requests, loading, error, filters, setFilters, technicians = [], onReview }) {
+  const filtered = requests
 
   if (loading) {
     return (
@@ -86,17 +80,44 @@ export default function MaintenanceInquiriesTab({ requests, loading, error, onRe
           </span>
         </div>
         <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          value={filters.status}
+          onChange={(e) => setFilters((current) => ({ ...current, status: e.target.value }))}
           className="rounded-xl border border-border bg-canvas px-3 py-2 text-xs font-semibold text-ink outline-none focus:border-emerald-600 transition"
         >
-          <option value="all">كل الحالات</option>
+          <option value="">كل الحالات</option>
           <option value="1">قيد المراجعة</option>
           <option value="2">تم التسعير</option>
           <option value="3">تمت الموافقة</option>
           <option value="4">مرفوض</option>
           <option value="5">تم الانتهاء</option>
         </select>
+        <select
+          value={filters.technicianId}
+          onChange={(e) => setFilters((current) => ({ ...current, technicianId: e.target.value }))}
+          className="rounded-xl border border-border bg-canvas px-3 py-2 text-xs font-semibold text-ink outline-none focus:border-emerald-600 transition"
+        >
+          <option value="">كل الفنيين</option>
+          {technicians.map((technician) => (
+            <option key={technician.id || technician.Id} value={technician.id || technician.Id}>
+              {technician.fullName || technician.name}
+            </option>
+          ))}
+        </select>
+        <select
+          value={filters.source}
+          onChange={(e) => setFilters((current) => ({ ...current, source: e.target.value }))}
+          className="rounded-xl border border-border bg-canvas px-3 py-2 text-xs font-semibold text-ink outline-none focus:border-emerald-600 transition"
+        >
+          <option value="All">كل المصادر</option>
+          <option value="Online">أونلاين</option>
+          <option value="InStore">المحل</option>
+        </select>
+        <input
+          value={filters.createdByUserId}
+          onChange={(e) => setFilters((current) => ({ ...current, createdByUserId: e.target.value }))}
+          placeholder="معرّف منشئ الطلب"
+          className="w-40 rounded-xl border border-border bg-canvas px-3 py-2 text-xs font-semibold text-ink outline-none focus:border-emerald-600 transition"
+        />
       </div>
 
       {filtered.length === 0 ? (

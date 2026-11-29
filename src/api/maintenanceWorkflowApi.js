@@ -1,9 +1,28 @@
 // File: src/api/maintenanceWorkflowApi.js
 import axiosInstance from './axiosInstance'
 
-export async function getMaintenanceTickets({ status, technicianId, pageNumber = 1, pageSize = 100 } = {}) {
+function buildMaintenanceParams({ status, technicianId, source, createdByUserId, pageNumber, pageSize } = {}) {
+  const params = {}
+  if (status) params.status = status
+  if (technicianId) params.technicianId = technicianId
+  if (source && source !== 'All') params.source = source
+  if (createdByUserId) params.createdByUserId = createdByUserId
+  if (pageNumber) params.pageNumber = pageNumber
+  if (pageSize) params.pageSize = pageSize
+  return params
+}
+
+export async function getMaintenanceTickets({ status, technicianId, source, createdByUserId, pageNumber = 1, pageSize = 100 } = {}) {
   const response = await axiosInstance.get('/maintenance-workflow', {
-    params: { status, technicianId, pageNumber, pageSize },
+    params: buildMaintenanceParams({ status, technicianId, source, createdByUserId, pageNumber, pageSize }),
+  })
+  return response.data
+}
+
+export async function getMaintenanceRequests(filters = {}, options = {}) {
+  const response = await axiosInstance.get('/Maintenance', {
+    params: buildMaintenanceParams(filters),
+    ...options,
   })
   return response.data
 }
@@ -12,7 +31,20 @@ export async function createMaintenanceTicket(payload) {
   const formData = new FormData()
 
   formData.append('Description', payload.Description)
-  formData.append('DeliveryMethod', Number(payload.DeliveryMethod))
+  const pickupDeliveryMethod = payload.PickupDeliveryMethod || 'InStoreDropOff'
+  formData.append('PickupDeliveryMethod', pickupDeliveryMethod)
+  formData.append('DeliveryMethod', pickupDeliveryMethod === 'CourierPickup' ? '2' : '1')
+  formData.append('Source', payload.Source || 'InStore')
+
+  if (payload.CustomerId !== null && payload.CustomerId !== undefined && payload.CustomerId !== '') {
+    formData.append('CustomerId', String(payload.CustomerId))
+  }
+  if (pickupDeliveryMethod === 'CourierPickup') {
+    if (payload.PickupAddress?.trim()) formData.append('PickupAddress', payload.PickupAddress.trim())
+    if (payload.ShippingCost !== null && payload.ShippingCost !== undefined && payload.ShippingCost !== '') {
+      formData.append('ShippingCost', String(Number(payload.ShippingCost)))
+    }
+  }
 
   if (payload.Image) formData.append('Image', payload.Image)
   if (payload.Images?.length > 1) {

@@ -7,6 +7,7 @@ export const ROLES = {
   STORE_OWNER: "STORE_OWNER",
   MODERATOR: "MODERATOR",
   ONLINE_MANAGER: "ONLINE_MANAGER",
+  OPERATIONS: "ONLINE_MANAGER",
   CASHIER: "CASHIER",
   CUSTOMER: "CUSTOMER",
 };
@@ -21,10 +22,27 @@ const ROLE_ALIASES = {
   MODERATOR: ROLES.MODERATOR,
   ONLINE_MANAGER: ROLES.ONLINE_MANAGER,
   "ONLINE MANAGER": ROLES.ONLINE_MANAGER,
+  OPERATIONS: ROLES.OPERATIONS,
   MANAGER: ROLES.ONLINE_MANAGER,
   CASHIER: ROLES.CASHIER,
   CUSTOMER: ROLES.CUSTOMER,
 };
+
+export const SUPPORTED_PERMISSIONS = [
+  "Maintenance.View",
+  "Maintenance.Create",
+  "MaintenancePermits.View",
+  "MaintenancePermits.Create",
+  "MaintenancePermits.Manage",
+];
+
+export const ROLE_PERMISSIONS = {
+  [ROLES.CASHIER]: ["Maintenance.View", "Maintenance.Create"],
+};
+
+export function getRolePermissions(rawRole) {
+  return ROLE_PERMISSIONS[normalizeRole(rawRole)] || [];
+}
 
 export function normalizeRole(rawRole) {
   const value = Array.isArray(rawRole) ? rawRole[0] : rawRole;

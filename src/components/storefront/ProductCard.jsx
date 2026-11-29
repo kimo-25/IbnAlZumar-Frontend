@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Check, ShoppingBag } from 'lucide-react'
 import { useCart } from '../../context/CartContext'
 import { getImageUrl, getProductImagePath, handleImageError } from '../../utils/imageHelper'
-import { buildVariantLabel, formatCurrency } from '../../utils/catalog'
+import { buildVariantLabel, formatCurrency, getProductWarrantyLabel } from '../../utils/catalog'
 
 export default function ProductCard({ product }) {
   const { addItem } = useCart()
@@ -20,6 +20,7 @@ export default function ProductCard({ product }) {
   const imageSrc = getImageUrl(rawImagePath)
   const hasDiscount = discountPercentage > 0 && Number(originalPrice) > Number(price)
   const savings = Math.max(0, Number(originalPrice) - Number(price))
+  const warrantyLabel = getProductWarrantyLabel(product)
 
   function handleAddToCart(e) {
     e.preventDefault() // لمنع أي سلوك افتراضي مزعج
@@ -98,6 +99,11 @@ export default function ProductCard({ product }) {
           <p className="text-xs text-ink-soft" dir="auto">
             {buildVariantLabel(defaultVariant)}
           </p>
+        )}
+        {warrantyLabel && (
+          <span className="inline-flex w-fit items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">
+            {warrantyLabel}
+          </span>
         )}
 
         {/* سعر التخفيض والسعر الأصلي إن وجد */}

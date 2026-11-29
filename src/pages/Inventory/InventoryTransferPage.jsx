@@ -16,6 +16,7 @@ export default function InventoryTransferPage() {
   const [warehouses, setWarehouses] = useState([])
   const [fromWarehouseId, setFromWarehouseId] = useState('')
   const [toWarehouseId, setToWarehouseId] = useState('')
+  const [transferType, setTransferType] = useState('Standard')
   const [notes, setNotes] = useState('')
 
   const [sourceStock, setSourceStock] = useState([])
@@ -110,6 +111,7 @@ export default function InventoryTransferPage() {
       const result = await transferStock({
         fromWarehouseId: Number(fromWarehouseId),
         toWarehouseId: Number(toWarehouseId),
+        transferType,
         notes: notes || undefined,
         items: lines.map((l) => ({ productId: l.productId, quantity: parseInt(l.quantity, 10) }))
       })
@@ -141,6 +143,18 @@ export default function InventoryTransferPage() {
       <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-5">
           <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
+            <label className="text-xs font-bold text-ink-soft mb-1.5 block">نوع التحويل</label>
+            <div className="relative mb-4">
+              <select
+                value={transferType}
+                onChange={(e) => setTransferType(e.target.value)}
+                className="w-full appearance-none rounded-xl border border-border bg-canvas px-3 py-2.5 text-xs font-semibold text-ink outline-none focus:ring-2 focus:ring-emerald-500/40"
+              >
+                <option value="Standard">تحويل قياسي بين المخازن</option>
+                <option value="DailyMorning">تحويل صباحي للمعرض مباشرة</option>
+              </select>
+              <ChevronDown size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft pointer-events-none" />
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-xs font-bold text-ink-soft mb-1.5 flex items-center gap-1.5">

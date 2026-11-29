@@ -8,7 +8,12 @@ import {
   RefreshCw
 } from 'lucide-react'
 import { formatCurrency } from '../../utils/catalog'
-import { getSalesReport, getInventoryStatus, getFinancialReport } from '../../api/reportsApi'
+import {
+  getSalesReport,
+  getInventoryStatus,
+  getFinancialReport,
+  getMaintenanceRevenueSummary,
+} from '../../api/reportsApi'
 
 export default function ReportsPage() {
   const [reportType, setReportType] = useState('sales') // 'sales' | 'inventory' | 'financial'
@@ -34,6 +39,22 @@ export default function ReportsPage() {
     estimatedNetProfit: 0,
     taxEstimated: 0
   })
+  const [maintenanceRevenue, setMaintenanceRevenue] = useState({
+    totalRevenue: 0,
+    partsCost: 0,
+    laborRevenue: 0,
+    quickSalesRevenue: 0,
+    repairTicketsRevenue: 0,
+    quickSalesCount: 0,
+    repairTicketsCount: 0,
+  })
+
+  function readNumber(data, ...keys) {
+    for (const key of keys) {
+      if (data?.[key] !== null && data?.[key] !== undefined) return Number(data[key]) || 0
+    }
+    return 0
+  }
 
   // حساب التواريخ للفلترة
   const getDateParams = useCallback(() => {
@@ -60,10 +81,11 @@ export default function ReportsPage() {
     const { startDate, endDate } = getDateParams()
 
     try {
-      const [salesRes, inventoryRes, financialRes] = await Promise.all([
+      const [salesRes, inventoryRes, financialRes, maintenanceRes] = await Promise.all([
         getSalesReport({ startDate, endDate }),
         getInventoryStatus(),
-        getFinancialReport({ startDate, endDate })
+        getFinancialReport({ startDate, endDate }),
+        getMaintenanceRevenueSummary({ startDate, endDate }),
       ])
 
       if (salesRes) {
@@ -88,6 +110,24 @@ export default function ReportsPage() {
           totalRevenue: financialRes.totalRevenue || 0,
           estimatedNetProfit: financialRes.estimatedNetProfit || 0,
           taxEstimated: financialRes.taxEstimated || 0
+        })
+      }
+
+      if (maintenanceRes) {
+        const quickSales = maintenanceRes.quickSales || maintenanceRes.quickPartSales || {}
+        const repairTickets = maintenanceRes.repairTickets || maintenanceRes.maintenanceTickets || {}
+        setMaintenanceRevenue({
+          totalRevenue: readNumber(maintenanceRes, 'totalRevenue', 'TotalRevenue'),
+          partsCost: readNumber(maintenanceRes, 'partsCost', 'PartsCost', 'totalPartsCost', 'TotalPartsCost'),
+          laborRevenue: readNumber(maintenanceRes, 'laborRevenue', 'LaborRevenue', 'totalLaborRevenue', 'TotalLaborRevenue'),
+          quickSalesRevenue: readNumber(maintenanceRes, 'quickSalesRevenue', 'QuickSalesRevenue', 'quickPartSalesRevenue', 'QuickPartSalesRevenue') ||
+            readNumber(quickSales, 'revenue', 'totalRevenue', 'totalAmount'),
+          repairTicketsRevenue: readNumber(maintenanceRes, 'repairTicketsRevenue', 'RepairTicketsRevenue', 'maintenanceTicketsRevenue', 'MaintenanceTicketsRevenue') ||
+            readNumber(repairTickets, 'revenue', 'totalRevenue', 'totalAmount'),
+          quickSalesCount: readNumber(maintenanceRes, 'quickSalesCount', 'QuickSalesCount', 'quickPartSalesCount', 'QuickPartSalesCount') ||
+            readNumber(quickSales, 'count', 'totalCount'),
+          repairTicketsCount: readNumber(maintenanceRes, 'repairTicketsCount', 'RepairTicketsCount', 'maintenanceTicketsCount', 'MaintenanceTicketsCount') ||
+            readNumber(repairTickets, 'count', 'totalCount'),
         })
       }
     } catch (err) {
@@ -354,6 +394,37 @@ export default function ReportsPage() {
                   <div className="p-4 rounded-xl bg-canvas border border-border text-xs">
                     <span className="text-ink-soft">الالتزامات الضريبية التقديرية (14%)</span>
                     <div className="font-mono font-bold text-amber-600 text-base mt-1">{formatCurrency(financialData.taxEstimated)}</div>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-200 bg-surface p-6 shadow-xs space-y-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-ink">إيرادات الصيانة والقطع السريعة</h3>
+                    <p className="mt-1 text-[11px] text-ink-soft">ملخص الفترة المحددة حسب تذاكر الإصلاح ومبيعات القطع السريعة</p>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="rounded-xl border border-border bg-canvas p-4 text-xs">
+                      <span className="text-ink-soft">إجمالي الإيرادات</span>
+                      <div className="mt-1 font-mono text-base font-bold text-emerald-700">{formatCurrency(maintenanceRevenue.totalRevenue)}</div>
+                    </div>
+                    <div className="rounded-xl border border-border bg-canvas p-4 text-xs">
+                      <span className="text-ink-soft">تكلفة قطع الغيار</span>
+                      <div className="mt-1 font-mono text-base font-bold text-ink">{formatCurrency(maintenanceRevenue.partsCost)}</div>
+                    </div>
+                    <div className="rounded-xl border border-border bg-canvas p-4 text-xs">
+                      <span className="text-ink-soft">إيرادات المصنعية</span>
+                      <div className="mt-1 font-mono text-base font-bold text-ink">{formatCurrency(maintenanceRevenue.laborRevenue)}</div>
+                    </div>
+                    <div className="rounded-xl border border-border bg-canvas p-4 text-xs">
+                      <span className="text-ink-soft">القطع السريعة</span>
+                      <div className="mt-1 font-mono text-base font-bold text-amber-700">{formatCurrency(maintenanceRevenue.quickSalesRevenue)}</div>
+                      <span className="mt-1 block text-[10px] text-ink-soft">{maintenanceRevenue.quickSalesCount} عملية</span>
+                    </div>
+                    <div className="rounded-xl border border-border bg-canvas p-4 text-xs">
+                      <span className="text-ink-soft">تذاكر الإصلاح</span>
+                      <div className="mt-1 font-mono text-base font-bold text-ink">{formatCurrency(maintenanceRevenue.repairTicketsRevenue)}</div>
+                      <span className="mt-1 block text-[10px] text-ink-soft">{maintenanceRevenue.repairTicketsCount} تذكرة</span>
+                    </div>
                   </div>
                 </div>
               </div>

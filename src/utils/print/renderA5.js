@@ -40,7 +40,7 @@ export function renderA5Document(invoice, customer, { documentTitle = 'إذن ت
     <span>العميل: <strong>${escapeHtml(customer?.fullName || 'عميل نقدي')}</strong></span>
     <span>الهاتف: ${escapeHtml(customer?.phone || '-')}</span>
   </div>
-  ${buildItemsTable(invoice.items)}
+  ${buildItemsTable(invoice.items, invoice.sourceWarehouseName)}
   ${buildTotalsBlock(invoice)}
 </body>
 </html>`

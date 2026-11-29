@@ -117,6 +117,9 @@ export default function OperationsHubPage() {
           requests={hub.maintenanceRequests}
           loading={hub.loadingMaintenance}
           error={hub.maintenanceError}
+          filters={hub.maintenanceFilters}
+          setFilters={hub.setMaintenanceFilters}
+          technicians={hub.maintenanceTechnicians}
           onReview={hub.openMaintenanceReview}
         />
       )}

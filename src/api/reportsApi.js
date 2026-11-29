@@ -34,6 +34,19 @@ export async function getFinancialReport({ startDate, endDate } = {}) {
   }
 }
 
+/** GET /api/maintenance-workflow/revenue-summary?startDate=&endDate= */
+export async function getMaintenanceRevenueSummary({ startDate, endDate } = {}) {
+  try {
+    const response = await axiosInstance.get('/maintenance-workflow/revenue-summary', {
+      params: { startDate, endDate },
+    })
+    return response.data
+  } catch (error) {
+    console.warn('[Reports API] Failed to fetch maintenance revenue summary:', error)
+    return null
+  }
+}
+
 /** GET /api/Reports/top-sellers?startDate=&endDate=&take= */
 export async function getTopSellers({ startDate, endDate, take = 10 } = {}) {
   try {

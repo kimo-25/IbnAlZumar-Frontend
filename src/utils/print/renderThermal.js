@@ -12,6 +12,7 @@ export function renderThermalReceipt(invoice, customer, { widthMm = 80 } = {}) {
       const lineTotal = (Number(item.unitPrice) || 0) * (Number(item.quantity) || 0)
       return `
         <div class="line item-line"><span>${name}</span></div>
+        ${(item.sourceWarehouseName || invoice.sourceWarehouseName) ? `<div class="line"><span>المستودع: ${escapeHtml(item.sourceWarehouseName || invoice.sourceWarehouseName)}</span></div>` : ''}
         <div class="line item-sub">
           <span>${escapeHtml(item.quantity)} × ${formatMoney(item.unitPrice)}</span>
           <span>${formatMoney(lineTotal)}</span>
@@ -57,6 +58,7 @@ export function renderThermalReceipt(invoice, customer, { widthMm = 80 } = {}) {
   <div class="line"><span>التاريخ</span><span>${escapeHtml(formatCairoTimestamp(invoice.createdAt))}</span></div>
   <div class="line"><span>العميل</span><span>${escapeHtml(customer?.fullName || 'عميل نقدي')}</span></div>
   <div class="line"><span>طريقة الدفع</span><span>${escapeHtml(invoice.paymentMethod)}</span></div>
+  ${invoice.sourceWarehouseName ? `<div class="line"><span>المستودع</span><span>${escapeHtml(invoice.sourceWarehouseName)}</span></div>` : ''}
   ${invoice.salesRepName ? `<div class="line"><span>المندوب</span><span>${escapeHtml(invoice.salesRepName)}</span></div>` : ''}
   ${invoice.cashierName ? `<div class="line"><span>الكاشير</span><span>${escapeHtml(invoice.cashierName)}</span></div>` : ''}
   <div class="divider"></div>

@@ -8,7 +8,9 @@ const EMPTY_FORM = {
   customerId: '',
   guestName: '',
   guestPhone: '',
-  deliveryMethod: '1',
+  pickupDeliveryMethod: 'InStoreDropOff',
+  pickupAddress: '',
+  shippingCost: '',
   problemDescription: '',
   images: [],
   printReceipt: false,
@@ -19,7 +21,7 @@ function getCustomerId(customer) {
   return customer?.id ?? customer?.Id
 }
 
-export default function CreateMaintenanceTicketModal({ isOpen, onClose, customers = [], onCreated, defaultPrintLabel = false }) {
+export default function CreateMaintenanceTicketModal({ isOpen, onClose, customers = [], onCreated, defaultPrintLabel = false, source = 'InStore' }) {
   const [form, setForm] = useState(EMPTY_FORM)
   const [customerSearch, setCustomerSearch] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -76,7 +78,11 @@ export default function CreateMaintenanceTicketModal({ isOpen, onClose, customer
     try {
       const created = await createMaintenanceTicket({
         Description: form.problemDescription.trim(),
-        DeliveryMethod: Number(form.deliveryMethod),
+        PickupDeliveryMethod: form.pickupDeliveryMethod,
+        PickupAddress: form.pickupAddress,
+        ShippingCost: form.shippingCost,
+        Source: source,
+        CustomerId: form.customerId || undefined,
         Image: form.images.length === 1 ? form.images[0] : null,
         Images: form.images.length > 1 ? form.images : [],
       })
@@ -151,7 +157,13 @@ export default function CreateMaintenanceTicketModal({ isOpen, onClose, customer
             )}
           </div>
 
-          <label className="block text-xs font-bold text-ink">طريقة التسليم<select value={form.deliveryMethod} onChange={(event) => updateField('deliveryMethod', event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface p-2.5 text-xs outline-none focus:border-emerald-500"><option value="1">CustomerDropOff - العميل يحضر الجهاز</option><option value="2">CompanyPickup - استلام عبر الشركة</option></select></label>
+          <label className="block text-xs font-bold text-ink">طريقة التسليم<select value={form.pickupDeliveryMethod} onChange={(event) => updateField('pickupDeliveryMethod', event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface p-2.5 text-xs outline-none focus:border-emerald-500"><option value="InStoreDropOff">تسليم بالمحل</option><option value="CourierPickup">استلام مندوب / شحن</option></select></label>
+          {form.pickupDeliveryMethod === 'CourierPickup' && (
+            <div className="grid grid-cols-2 gap-2">
+              <label className="col-span-2 text-xs font-bold text-ink">عنوان الاستلام<input required value={form.pickupAddress} onChange={(event) => updateField('pickupAddress', event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface p-2.5 text-xs outline-none focus:border-emerald-500" /></label>
+              <label className="col-span-2 text-xs font-bold text-ink">تكلفة الشحن<input type="number" min="0" step="0.01" value={form.shippingCost} onChange={(event) => updateField('shippingCost', event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface p-2.5 text-xs outline-none focus:border-emerald-500" /></label>
+            </div>
+          )}
           <label className="block text-xs font-bold text-ink">وصف المشكلة <span className="text-rose-600">*</span><textarea required value={form.problemDescription} onChange={(event) => updateField('problemDescription', event.target.value)} rows={4} className="mt-1 w-full resize-y rounded-lg border border-border bg-surface p-2.5 text-xs outline-none focus:border-emerald-500" /></label>
           <label className="block text-[11px] font-bold text-ink-soft">صور المشكلة (اختياري)<input type="file" accept="image/*" multiple onChange={(event) => updateField('images', Array.from(event.target.files || []))} className="mt-1 block w-full rounded-lg border border-border bg-surface p-2 text-xs file:mr-2 file:rounded-md file:border-0 file:bg-emerald-100 file:px-2 file:py-1 file:text-xs file:font-bold file:text-emerald-700" /></label>
           <label className="flex items-center gap-2 rounded-lg border border-border bg-canvas p-2.5 text-xs font-bold text-ink cursor-pointer"><input type="checkbox" checked={form.printReceipt} onChange={(event) => updateField('printReceipt', event.target.checked)} className="accent-emerald-600" /><Printer size={14} className="text-ink-soft" />طباعة إيصال A5 بعد الإنشاء</label>

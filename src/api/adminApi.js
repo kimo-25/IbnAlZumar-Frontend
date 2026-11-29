@@ -187,12 +187,28 @@ export async function getCustomers(params = {}) {
 }
 
 export async function createCustomer(customerData) {
-  const validation = validateCustomer(customerData)
+  const name = String(customerData.name?.trim() || customerData.fullName?.trim() || '')
+  const phone = String(customerData.phone?.trim() || customerData.phoneNumber?.trim() || '')
+  const validation = validateCustomer({ ...customerData, name, phone })
   if (!validation.success) {
     throw new Error(validation.errors.join(' | '))
   }
 
-  const response = await axiosInstance.post('/Customers', customerData)
+  const payload = {
+    ...customerData,
+    name,
+    fullName: String(customerData.fullName ?? name).trim(),
+    phone,
+    phoneNumber: String(customerData.phoneNumber ?? phone).trim(),
+    pricingTier: customerData.pricingTier || 'Retail',
+    email: customerData.email?.trim() || null,
+    address: customerData.address?.trim() || null,
+    creditLimit:
+      customerData.creditLimit === '' || customerData.creditLimit === null || customerData.creditLimit === undefined
+        ? null
+        : Number(customerData.creditLimit),
+  }
+  const response = await axiosInstance.post('/Customers', payload)
   return response.data
 }
 

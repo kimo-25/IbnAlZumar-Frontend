@@ -124,6 +124,14 @@ export default function App() {
             </CashierRoute>
           }
         />
+        <Route
+          path="/maintenance-workflow"
+          element={
+            <ProtectedRoute allowRoles={['ONLINE_MANAGER', 'STORE_OWNER', 'Admin', 'Super Admin', 'SuperAdmin', 'Manager', 'MODERATOR', 'CASHIER']}>
+              <MaintenanceWorkflowPage />
+            </ProtectedRoute>
+          }
+        />
 
         {/* ---------------- 4. MODERATOR ROUTES ---------------- */}
         <Route
@@ -182,7 +190,7 @@ export default function App() {
           <Route 
             path="maintenance-workflow" 
             element={
-              <ProtectedRoute allowRoles={['ONLINE_MANAGER', 'STORE_OWNER', 'Admin', 'Super Admin', 'SuperAdmin', 'Manager', 'MODERATOR']}>
+              <ProtectedRoute allowRoles={['ONLINE_MANAGER', 'STORE_OWNER', 'Admin', 'Super Admin', 'SuperAdmin', 'Manager', 'MODERATOR', 'CASHIER']}>
                 <MaintenanceWorkflowPage />
               </ProtectedRoute>
             } 

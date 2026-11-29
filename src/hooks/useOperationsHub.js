@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { getOnlineOrders, getLowStockProducts, adjustStock } from '../api/adminApi'
 import axiosInstance from '../api/axiosInstance'
 import { printInvoice } from '../utils/printInvoice'
+import { getMaintenanceRequests, getTechnicians } from '../api/maintenanceWorkflowApi'
 
 export function useOperationsHub() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -19,6 +20,13 @@ export function useOperationsHub() {
   const [maintenanceRequests, setMaintenanceRequests] = useState([])
   const [loadingMaintenance, setLoadingMaintenance] = useState(false)
   const [maintenanceError, setMaintenanceError] = useState(null)
+  const [maintenanceFilters, setMaintenanceFilters] = useState({
+    status: '',
+    technicianId: '',
+    source: 'All',
+    createdByUserId: '',
+  })
+  const [maintenanceTechnicians, setMaintenanceTechnicians] = useState([])
   const [selectedMaintenanceRequest, setSelectedMaintenanceRequest] = useState(null)
   const [isMaintenanceModalOpen, setIsMaintenanceModalOpen] = useState(false)
   const [savingMaintenance, setSavingMaintenance] = useState(false)
@@ -98,8 +106,8 @@ export function useOperationsHub() {
     try {
       setLoadingMaintenance(true)
       setMaintenanceError(null)
-      const res = await axiosInstance.get('/Maintenance', { signal: controller.signal })
-      const list = Array.isArray(res.data) ? res.data : (res.data?.$values || res.data?.data || [])
+      const data = await getMaintenanceRequests(maintenanceFilters, { signal: controller.signal })
+      const list = Array.isArray(data) ? data : (data?.items || data?.$values || data?.data || [])
       setMaintenanceRequests(list)
     } catch (err) {
       if (err?.code !== 'ERR_CANCELED' && err?.name !== 'CanceledError') {
@@ -109,7 +117,7 @@ export function useOperationsHub() {
     } finally {
       if (!controller.signal.aborted) setLoadingMaintenance(false)
     }
-  }, [requestSignal])
+  }, [requestSignal, maintenanceFilters])
 
   const fetchShippingZones = useCallback(async () => {
     const controller = requestSignal('shipping-zones')
@@ -200,6 +208,12 @@ export function useOperationsHub() {
     else if (activeTab === 'products') fetchProducts()
     else if (activeTab === 'restock') fetchLowStock()
   }, [activeTab, fetchOrders, fetchMaintenanceRequests, fetchShippingZones, fetchPendingZoneRequests, fetchProducts, fetchLowStock])
+
+  useEffect(() => {
+    getTechnicians()
+      .then((data) => setMaintenanceTechnicians(Array.isArray(data) ? data : data?.items || data?.data || []))
+      .catch((err) => console.warn('تعذر تحميل قائمة الفنيين لطلبات الصيانة:', err))
+  }, [])
 
   function handleTabChange(tab) {
     setActiveTab(tab)
@@ -388,6 +402,7 @@ export function useOperationsHub() {
     orders, loadingOrders, ordersError, processingId, handleUpdateStatus, handlePrintInvoice,
 
     maintenanceRequests, loadingMaintenance, maintenanceError,
+    maintenanceFilters, setMaintenanceFilters, maintenanceTechnicians,
     selectedMaintenanceRequest, isMaintenanceModalOpen, savingMaintenance, maintenanceSaveError,
     openMaintenanceReview, closeMaintenanceReview, saveMaintenanceResponse,
 

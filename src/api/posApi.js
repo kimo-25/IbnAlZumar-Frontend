@@ -59,3 +59,20 @@ export async function getCustomerLastPrice(customerId, productId) {
   const response = await axiosInstance.get(`/customers/${customerId}/products/${productId}/last-price`)
   return response.data
 }
+
+export async function quickPartSale(payload) {
+  const response = await axiosInstance.post('/maintenance-workflow/quick-part-sale', {
+    customerId: payload.customerId ? Number(payload.customerId) : null,
+    description: payload.description?.trim() || null,
+    notes: payload.notes?.trim() || null,
+    parts: (payload.parts || []).map((part) => ({
+      productId: Number(part.productId),
+      warehouseId: Number(part.warehouseId),
+      quantity: Number(part.quantity),
+      ...(part.unitPrice === '' || part.unitPrice === null || part.unitPrice === undefined
+        ? {}
+        : { unitPrice: Number(part.unitPrice) }),
+    })),
+  })
+  return response.data
+}

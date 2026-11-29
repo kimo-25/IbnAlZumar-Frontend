@@ -386,6 +386,9 @@ export function normalizeProduct(rawProduct = {}) {
     image: baseImage,
     inStock: product.inStock !== false && product.IsInStock !== false,
     isAvailableOnline: product.isAvailableOnline !== false && product.IsAvailableOnline !== false,
+    hasWarranty: Boolean(product.hasWarranty ?? product.HasWarranty),
+    warrantyMonths: readFirst(product.warrantyMonths, product.WarrantyMonths) ?? null,
+    isLifetimeWarranty: Boolean(product.isLifetimeWarranty ?? product.IsLifetimeWarranty),
     variants,
     gallery,
     specs: [
@@ -400,6 +403,13 @@ export function normalizeProduct(rawProduct = {}) {
       ),
     ],
   }
+}
+
+export function getProductWarrantyLabel(product) {
+  if (!(product?.hasWarranty ?? product?.HasWarranty)) return ''
+  if (product?.isLifetimeWarranty ?? product?.IsLifetimeWarranty) return 'ضمان مدى الحياة'
+  const months = product?.warrantyMonths ?? product?.WarrantyMonths
+  return months ? `ضمان ${months} شهر` : 'يشمل الضمان'
 }
 
 export function normalizeProductsResponse(data) {

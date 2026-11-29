@@ -45,7 +45,7 @@ export function renderA4Invoice(invoice, customer, { issuedByName } = {}) {
     <span>العميل: <strong>${escapeHtml(customer?.fullName || 'عميل نقدي')}</strong></span>
     <span>الهاتف: ${escapeHtml(customer?.phone || '-')}</span>
   </div>
-  ${buildItemsTable(invoice.items)}
+  ${buildItemsTable(invoice.items, invoice.sourceWarehouseName)}
   ${buildTotalsBlock(invoice)}
   <div class="signature-area">
     <div>توقيع العميل</div>

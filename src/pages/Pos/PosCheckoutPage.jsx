@@ -9,9 +9,11 @@ import {
   searchPosProducts,
   getResolvedUnitPrice,
   getCustomerLastPrice,
+  quickPartSale,
   PRICING_TIER,
   PRICING_TIER_LABELS,
 } from "../../api/posApi";
+import { getWarehouseHierarchy } from "../../api/inventoryApi";
 import usePosKeyboardShortcuts from "../../hooks/usePosKeyboardShortcuts";
 import { playScanSuccess, playScanError } from "../../utils/pos/feedback";
 import PosShortcutBar from "../../components/pos/PosShortcutBar";
@@ -66,11 +68,12 @@ import {
   Wrench,
   PauseCircle,
   PlayCircle,
+  PackagePlus,
 } from "lucide-react";
 
 // H-08: tax shown here is a CLIENT-SIDE ESTIMATE ONLY — the server computes the authoritative tax.
 // The cashier can pick the VAT rate (14% / 15% / exempt); it is sent as `taxRatePercent` (see CHANGES.md).
-const ORDER_SOURCE_IN_STORE = 2;
+const ORDER_SOURCE_IN_STORE = "POS";
 const POS_PAGE_SIZE = 20; // 20 one-line rows fit on screen without scrolling
 
 // Roles that may see purchase price / margin in the item panel. NOTE: AuthContext.hasPermission()
@@ -159,6 +162,9 @@ export default function PosCheckoutPage() {
   const [salesRepName, setSalesRepName] = useState("");
   const [lastPrice, setLastPrice] = useState(null);
   const [lastPriceLoading, setLastPriceLoading] = useState(false);
+  const [warehouses, setWarehouses] = useState([]);
+  const [sourceWarehouseId, setSourceWarehouseId] = useState("");
+  const [sellFromAllWarehouses, setSellFromAllWarehouses] = useState(false);
 
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [expenseAmount, setExpenseAmount] = useState("");
@@ -166,6 +172,15 @@ export default function PosCheckoutPage() {
   const [expenseSubmitting, setExpenseSubmitting] = useState(false);
   const [showBarcodeModal, setShowBarcodeModal] = useState(false);
   const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
+  const [showQuickPartSaleModal, setShowQuickPartSaleModal] = useState(false);
+  const [quickPartSaleParts, setQuickPartSaleParts] = useState([
+    { productId: "", warehouseId: "", quantity: "1", unitPrice: "" },
+  ]);
+  const [quickPartSaleCustomerId, setQuickPartSaleCustomerId] = useState("");
+  const [quickPartSaleDescription, setQuickPartSaleDescription] = useState("");
+  const [quickPartSaleNotes, setQuickPartSaleNotes] = useState("");
+  const [quickPartSaleError, setQuickPartSaleError] = useState("");
+  const [quickPartSaleSubmitting, setQuickPartSaleSubmitting] = useState(false);
 
   const [showCashModal, setShowCashModal] = useState(false);
   const [cashReceived, setCashReceived] = useState("");
@@ -226,6 +241,21 @@ export default function PosCheckoutPage() {
     loadCustomersList();
     refocusSearch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    getWarehouseHierarchy().then((data) => {
+      const list = Array.isArray(data) ? data.filter((warehouse) => warehouse.isActive !== false) : [];
+      setWarehouses(list);
+      const mainWarehouse = list.find((warehouse) =>
+        warehouse.isMainWarehouse || (warehouse.tier || warehouse.tierName) === "MainCentral"
+      );
+      setSourceWarehouseId((current) =>
+        current && list.some((warehouse) => String(warehouse.id) === current)
+          ? current
+          : String((mainWarehouse || list[0])?.id || "")
+      );
+    });
   }, []);
 
   async function loadCustomersList() {
@@ -578,6 +608,46 @@ export default function PosCheckoutPage() {
     }
   }
 
+  async function handleQuickPartSale(e) {
+    e.preventDefault();
+    setQuickPartSaleError("");
+    const parts = quickPartSaleParts.map((part) => ({
+      productId: Number(part.productId),
+      warehouseId: Number(part.warehouseId),
+      quantity: Number(part.quantity),
+      unitPrice: part.unitPrice,
+    }));
+    if (parts.some((part) =>
+      !Number.isInteger(part.productId) || part.productId <= 0 ||
+      !Number.isInteger(part.warehouseId) || part.warehouseId <= 0 ||
+      !Number.isFinite(part.quantity) || part.quantity <= 0 ||
+      (part.unitPrice !== "" && (!Number.isFinite(Number(part.unitPrice)) || Number(part.unitPrice) < 0))
+    )) {
+      setQuickPartSaleError("تحقق من اختيار المنتج والمستودع وإدخال الكمية والسعر بشكل صحيح.");
+      return;
+    }
+
+    setQuickPartSaleSubmitting(true);
+    try {
+      await quickPartSale({
+        customerId: quickPartSaleCustomerId || undefined,
+        description: quickPartSaleDescription,
+        notes: quickPartSaleNotes,
+        parts,
+      });
+      setShowQuickPartSaleModal(false);
+      setQuickPartSaleParts([{ productId: "", warehouseId: sourceWarehouseId, quantity: "1", unitPrice: "" }]);
+      setQuickPartSaleCustomerId("");
+      setQuickPartSaleDescription("");
+      setQuickPartSaleNotes("");
+      showToast("ok", "تم تسجيل بيع قطع الصيانة بنجاح.");
+    } catch (err) {
+      setQuickPartSaleError(err?.response?.data?.message || "تعذر تسجيل بيع قطع الصيانة.");
+    } finally {
+      setQuickPartSaleSubmitting(false);
+    }
+  }
+
   // ---- Expense ----
   async function handleSubmitExpense(e) {
     e.preventDefault();
@@ -626,6 +696,8 @@ export default function PosCheckoutPage() {
       ...(salesRepName.trim() ? { salesRepName: salesRepName.trim() } : {}),
       paymentMethod,
       orderSource: ORDER_SOURCE_IN_STORE,
+      sourceWarehouseId: sourceWarehouseId ? Number(sourceWarehouseId) : null,
+      sellFromAllWarehouses,
       pricingTier,
       // Per-item discounts can't be expressed in the order items, so when any exist they are merged with
       // the order discount into ONE fixed discount (the server then lands on the same total).
@@ -642,6 +714,7 @@ export default function PosCheckoutPage() {
         productVariantId: item.variant?.id || null,
         quantity: item.quantityInBaseUnit,
         unitPrice: item.unitPrice,
+        ...(item.sourceWarehouseId ? { sourceWarehouseId: Number(item.sourceWarehouseId) } : {}),
         // Auto mode: the tier this line was priced at. Needs OrderItem support on the API
         // (extra property is ignored by the current DTO binding) — see CHANGES.md.
         ...(autoTier && item.priceTier && item.priceTier !== pricingTier ? { pricingTier: item.priceTier } : {}),
@@ -726,6 +799,10 @@ export default function PosCheckoutPage() {
       {
         orderNumber: serverOrder?.orderNumber || `POS-${Date.now()}`,
         createdAt: serverOrder?.createdAt || new Date().toISOString(),
+        sourceWarehouseName:
+          serverOrder?.sourceWarehouseName ||
+          warehouses.find((warehouse) => String(warehouse.id) === String(sourceWarehouseId))?.name ||
+          "",
         paymentMethod:
           resolvePaymentOption(PAYMENT_BY_KEY, uiKey)?.receiptLabel || PAYMENT_LABEL_BY_METHOD[paymentMethod] || "CASH",
         subtotal: printSubtotal,
@@ -749,6 +826,9 @@ export default function PosCheckoutPage() {
           sku: item.sku,
           quantity: item.quantity,
           unitPrice: item.unitPrice,
+          sourceWarehouseId: item.sourceWarehouseId || sourceWarehouseId || null,
+          sourceWarehouseName:
+            warehouses.find((warehouse) => String(warehouse.id) === String(item.sourceWarehouseId || sourceWarehouseId))?.name || "",
           hasWarranty: item.hasWarranty,
           warrantyMonths: item.warrantyMonths,
           isLifetimeWarranty: item.isLifetimeWarranty,
@@ -1064,6 +1144,18 @@ export default function PosCheckoutPage() {
 
           <button
             type="button"
+            onClick={() => {
+              setQuickPartSaleError("");
+              setShowQuickPartSaleModal(true);
+            }}
+            className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 cursor-pointer"
+          >
+            <PackagePlus size={14} />
+            <span className="hidden sm:inline">بيع قطع صيانة سريع</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowBarcodeModal(true)}
             title="طباعة ملصقات باركود المنتجات"
             className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 cursor-pointer"
@@ -1230,6 +1322,31 @@ export default function PosCheckoutPage() {
               تفاصيل الطلب والعميل
             </h2>
 
+            <div className="rounded-xl border border-border bg-canvas p-3 space-y-2">
+              <label className="block text-xs font-bold text-ink">
+                مستودع البيع
+                <select
+                  value={sourceWarehouseId}
+                  onChange={(e) => setSourceWarehouseId(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-border bg-surface p-2 text-xs font-semibold outline-none focus:border-emerald-500"
+                >
+                  <option value="">اختر المستودع</option>
+                  {warehouses.map((warehouse) => (
+                    <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-2 text-[11px] font-semibold text-ink">
+                <input
+                  type="checkbox"
+                  checked={sellFromAllWarehouses}
+                  onChange={(e) => setSellFromAllWarehouses(e.target.checked)}
+                  className="accent-emerald-600"
+                />
+                البيع من كل المخازن تلقائياً
+              </label>
+            </div>
+
             {/* Customer */}
             <div className="bg-canvas border border-border rounded-xl p-3 space-y-2">
               <div className="flex items-center justify-between">
@@ -1259,7 +1376,8 @@ export default function PosCheckoutPage() {
                   />
                   <input
                     type="text"
-                    placeholder="رقم الهاتف (اختياري)"
+                    required
+                    placeholder="رقم الهاتف"
                     value={newCustomer.phoneNumber}
                     onChange={(e) => setNewCustomer({ ...newCustomer, phoneNumber: e.target.value })}
                     className="w-full border border-border rounded-lg p-1.5 text-xs bg-surface outline-none"
@@ -1365,7 +1483,7 @@ export default function PosCheckoutPage() {
                       {lastPriceLoading ? 'جاري جلب آخر سعر...' : lastPrice?.hasPreviousPurchase && (
                         <div className="flex items-center justify-between gap-2">
                           <span>
-                            آخر سعر: <b>{Number(lastPrice.lastPrice ?? lastPrice.price).toFixed(2)} ج.م</b>
+                            آخر سعر: <b>{(Number(lastPrice.lastPrice ?? lastPrice.LastPrice ?? lastPrice.price) || 0).toFixed(2)} ج.م</b>
                             {lastPrice.lastPurchaseDate && ` — ${String(lastPrice.lastPurchaseDate).slice(0, 10)}`}
                             <span className="block text-[10px]">السعر الحالي: {Number(lastPrice.currentPrice ?? (cart[0].unitPrice || 0)).toFixed(2)} ج.م</span>
                           </span>
@@ -1411,6 +1529,26 @@ export default function PosCheckoutPage() {
                               .join(" / ")}
                           </div>
                         )}
+                        <label className="mt-1 block text-[10px] text-ink-soft" onClick={(e) => e.stopPropagation()}>
+                          مستودع الصنف
+                          <select
+                            value={item.sourceWarehouseId || ""}
+                            onChange={(e) => {
+                              e.stopPropagation();
+                              setCart((prev) => prev.map((line) =>
+                                line.cartLineId === item.cartLineId
+                                  ? { ...line, sourceWarehouseId: e.target.value }
+                                  : line
+                              ));
+                            }}
+                            className="mt-0.5 w-full rounded-md border border-border bg-surface px-1.5 py-1 text-[10px] text-ink outline-none"
+                          >
+                            <option value="">مستودع الطلب الافتراضي</option>
+                            {warehouses.map((warehouse) => (
+                              <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>
+                            ))}
+                          </select>
+                        </label>
                         <div className="text-ink-soft text-[10px] font-mono">
                           {item.unitPrice.toFixed(2)} ج.م / {item.unit?.fromUnit || "قطعة"}
                           {item.priceTier && item.priceTier !== PRICING_TIER.RETAIL && (
@@ -1617,6 +1755,151 @@ export default function PosCheckoutPage() {
         </ModalShell>
       )}
 
+      {showQuickPartSaleModal && (
+        <ModalShell
+          onClose={() => {
+            setShowQuickPartSaleModal(false);
+            refocusSearch();
+          }}
+          title="بيع قطع صيانة سريع"
+          icon={<PackagePlus size={16} className="text-emerald-600" />}
+        >
+          <form onSubmit={handleQuickPartSale} className="space-y-3">
+            <label className="block text-xs font-bold text-ink">
+              العميل (اختياري)
+              <select
+                value={quickPartSaleCustomerId}
+                onChange={(e) => setQuickPartSaleCustomerId(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-border bg-canvas p-2.5 text-xs font-semibold outline-none"
+              >
+                <option value="">عميل نقدي</option>
+                {customers.map((customer) => (
+                  <option key={customer.id || customer.Id} value={customer.id || customer.Id}>
+                    {customer.fullName || customer.name} · {customer.phone || customer.phoneNumber || "بدون رقم"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-xs font-bold text-ink">
+              الوصف (اختياري)
+              <input
+                value={quickPartSaleDescription}
+                onChange={(e) => setQuickPartSaleDescription(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-border bg-canvas p-2.5 text-xs outline-none"
+              />
+            </label>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-ink">قطع الغيار</span>
+                <button
+                  type="button"
+                  onClick={() => setQuickPartSaleParts((parts) => [
+                    ...parts,
+                    { productId: "", warehouseId: sourceWarehouseId, quantity: "1", unitPrice: "" },
+                  ])}
+                  className="text-[11px] font-bold text-emerald-700 hover:underline"
+                >
+                  + إضافة قطعة
+                </button>
+              </div>
+              {quickPartSaleParts.map((part, index) => (
+                <div key={index} className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-canvas p-2">
+                  <label className="col-span-2 text-[10px] font-bold text-ink-soft">
+                    المنتج
+                    <select
+                      required
+                      value={part.productId}
+                      onChange={(e) => setQuickPartSaleParts((parts) => parts.map((line, lineIndex) =>
+                        lineIndex === index ? { ...line, productId: e.target.value } : line
+                      ))}
+                      className="mt-1 w-full rounded-lg border border-border bg-surface p-2 text-xs text-ink"
+                    >
+                      <option value="">اختر منتجاً من قائمة المنتجات المحملة</option>
+                      {products.map((product) => (
+                        <option key={product.id} value={product.id}>{product.nameAr || product.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-[10px] font-bold text-ink-soft">
+                    المستودع
+                    <select
+                      required
+                      value={part.warehouseId}
+                      onChange={(e) => setQuickPartSaleParts((parts) => parts.map((line, lineIndex) =>
+                        lineIndex === index ? { ...line, warehouseId: e.target.value } : line
+                      ))}
+                      className="mt-1 w-full rounded-lg border border-border bg-surface p-2 text-xs text-ink"
+                    >
+                      <option value="">اختر المستودع</option>
+                      {warehouses.map((warehouse) => (
+                        <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-[10px] font-bold text-ink-soft">
+                    الكمية
+                    <input
+                      required
+                      type="number"
+                      min="1"
+                      value={part.quantity}
+                      onChange={(e) => setQuickPartSaleParts((parts) => parts.map((line, lineIndex) =>
+                        lineIndex === index ? { ...line, quantity: e.target.value } : line
+                      ))}
+                      className="mt-1 w-full rounded-lg border border-border bg-surface p-2 text-xs font-mono text-ink"
+                    />
+                  </label>
+                  <label className="text-[10px] font-bold text-ink-soft">
+                    سعر الوحدة (اختياري)
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={part.unitPrice}
+                      onChange={(e) => setQuickPartSaleParts((parts) => parts.map((line, lineIndex) =>
+                        lineIndex === index ? { ...line, unitPrice: e.target.value } : line
+                      ))}
+                      className="mt-1 w-full rounded-lg border border-border bg-surface p-2 text-xs font-mono text-ink"
+                    />
+                  </label>
+                  {quickPartSaleParts.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setQuickPartSaleParts((parts) => parts.filter((_, lineIndex) => lineIndex !== index))}
+                      className="self-end justify-self-start rounded-lg px-2 py-1 text-[10px] font-bold text-rose-600 hover:bg-rose-50"
+                    >
+                      حذف القطعة
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <label className="block text-xs font-bold text-ink">
+              ملاحظات (اختياري)
+              <textarea
+                rows={2}
+                value={quickPartSaleNotes}
+                onChange={(e) => setQuickPartSaleNotes(e.target.value)}
+                className="mt-1 w-full resize-none rounded-xl border border-border bg-canvas p-2.5 text-xs outline-none"
+              />
+            </label>
+            {quickPartSaleError && (
+              <p role="alert" className="rounded-lg bg-rose-50 p-2 text-xs font-semibold text-rose-700">
+                {quickPartSaleError}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={quickPartSaleSubmitting || warehouses.length === 0 || products.length === 0}
+              className="w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+            >
+              {quickPartSaleSubmitting ? "جاري تسجيل البيع..." : "تأكيد بيع القطع"}
+            </button>
+          </form>
+        </ModalShell>
+      )}
+
       {/* ===== Barcode label printer modal ===== */}
       {showBarcodeModal && (
         <BarcodeLabelPrinterModal
@@ -1749,6 +2032,7 @@ export default function PosCheckoutPage() {
 
       <CreateMaintenanceTicketModal
         isOpen={showMaintenanceModal}
+        source="POS"
         onClose={() => {
           setShowMaintenanceModal(false);
           refocusSearch();

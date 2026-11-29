@@ -226,6 +226,12 @@ export default function OrderDetailsPage() {
               {formatCurrency(order.totalAmount || order.total || 0)}
             </span>
           </div>
+          {order.sourceWarehouseName && (
+            <div>
+              <span className="text-ink-soft block">مستودع البيع</span>
+              <span className="font-semibold text-ink">{order.sourceWarehouseName}</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -300,6 +306,11 @@ export default function OrderDetailsPage() {
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-ink truncate">{item.productName || item.name || 'منتج'}</p>
                       <p className="text-xs text-ink-soft font-mono">الكمية: {item.quantity}</p>
+                      {(item.sourceWarehouseName || order.sourceWarehouseName) && (
+                        <p className="text-[11px] text-ink-soft">
+                          المستودع: {item.sourceWarehouseName || order.sourceWarehouseName}
+                        </p>
+                      )}
                       <WarrantyText item={item} />
                     </div>
                   </div>

@@ -41,6 +41,19 @@ function TxBadge({ type }) {
   )
 }
 
+function TransferTypeBadge({ type }) {
+  if (!type) return null
+  const labels = {
+    Standard: 'تحويل قياسي بين المخازن',
+    DailyMorning: 'تحويل صباحي للمعرض مباشرة'
+  }
+  return (
+    <span className="mt-1 inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700">
+      {labels[type] || type}
+    </span>
+  )
+}
+
 export default function InventoryAdjustPage() {
   const [warehouses, setWarehouses] = useState([])
   const [warehouseId, setWarehouseId] = useState('')
@@ -340,6 +353,7 @@ export default function InventoryAdjustPage() {
                     <th className="px-2 py-2 text-right font-bold">المنتج</th>
                     <th className="px-2 py-2 text-right font-bold">المستودع</th>
                     <th className="px-2 py-2 text-right font-bold">النوع</th>
+                    <th className="px-2 py-2 text-right font-bold">نوع التحويل</th>
                     <th className="px-2 py-2 text-right font-bold">الكمية</th>
                     <th className="px-2 py-2 text-right font-bold">ملاحظات</th>
                     <th className="px-2 py-2 text-right font-bold">التاريخ</th>
@@ -354,6 +368,7 @@ export default function InventoryAdjustPage() {
                       </td>
                       <td className="px-2 py-2.5 text-ink-soft">{t.warehouseName}</td>
                       <td className="px-2 py-2.5"><TxBadge type={t.transactionType} /></td>
+                      <td className="px-2 py-2.5"><TransferTypeBadge type={t.transferType} /></td>
                       <td className={`px-2 py-2.5 font-mono font-bold ${t.quantityChange >= 0 ? 'text-emerald-600' : 'text-danger'}`}>
                         {t.quantityChange >= 0 ? '+' : ''}{t.quantityChange}
                       </td>

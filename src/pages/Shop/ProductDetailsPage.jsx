@@ -8,7 +8,7 @@ import ProductSpecTable from '../../components/storefront/ProductSpecTable'
 import ProductVariantSwitcher from '../../components/storefront/ProductVariantSwitcher'
 import { useCart } from '../../context/CartContext'
 import { getProductById } from '../../api/storefrontApi'
-import { buildVariantLabel, formatCurrency, normalizeProduct, resolveVariantByAttributes } from '../../utils/catalog'
+import { buildVariantLabel, formatCurrency, getProductWarrantyLabel, normalizeProduct, resolveVariantByAttributes } from '../../utils/catalog'
 
 export default function ProductDetailsPage() {
   const { productId } = useParams()
@@ -92,6 +92,7 @@ export default function ProductDetailsPage() {
     : product?.inStock !== false && product?.isAvailableOnline !== false
   const availableQuantity = selectedVariant?.stock || product?.stock || null
   const detailsSummary = [product?.brand, product?.material, product?.finish].filter(Boolean)
+  const warrantyLabel = getProductWarrantyLabel(product)
 
   const formattedDescriptionItems = useMemo(() => {
     if (!product?.description) return []
@@ -204,6 +205,7 @@ export default function ProductDetailsPage() {
               {product.brand && <span className="rounded-full bg-canvas px-3 py-1">{product.brand}</span>}
               {product.material && <span className="rounded-full bg-canvas px-3 py-1">{product.material}</span>}
               {product.finish && <span className="rounded-full bg-canvas px-3 py-1">{product.finish}</span>}
+              {warrantyLabel && <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-bold text-emerald-700">{warrantyLabel}</span>}
             </div>
             
             <h1 className="font-display text-2xl font-semibold leading-tight text-ink sm:text-3xl" dir="auto">
