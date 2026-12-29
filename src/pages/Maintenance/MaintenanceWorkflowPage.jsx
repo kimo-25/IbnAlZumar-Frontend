@@ -8,11 +8,12 @@ import {
   KANBAN_COLUMNS,
   ALL_STATUSES,
   MAINTENANCE_STATUS_LABELS,
-  MAINTENANCE_STATUS_COLORS,
 } from '../../utils/maintenance/statusMachine'
 import MaintenanceTicketDrawer from '../../components/operations/MaintenanceTicketDrawer'
 import CreateMaintenanceTicketModal from '../../components/operations/CreateMaintenanceTicketModal'
 import MaintenancePermitsTab from '../../components/operations/MaintenancePermitsTab'
+import MaintenanceIntakeModal from '../../components/operations/MaintenanceIntakeModal'
+import { getStatusMeta, normalizeStatus } from '../../utils/maintenance/intakeHelpers'
 
 function TicketBadges({ ticket }) {
   const source = String(ticket.source || '').toLowerCase()
@@ -35,7 +36,7 @@ function TicketBadges({ ticket }) {
 }
 
 function TicketCard({ ticket, onOpen }) {
-  const color = MAINTENANCE_STATUS_COLORS[ticket.status]
+  const color = getStatusMeta(ticket.status)
   return (
     <button
       type="button"
@@ -83,6 +84,7 @@ export default function MaintenanceWorkflowPage() {
   const [selectedTicket, setSelectedTicket] = useState(null)
   const [customers, setCustomers] = useState([])
   const [showCreateModal, setShowCreateModal] = useState(false)
+  const [intakeId, setIntakeId] = useState(null)
 
   useEffect(() => {
     getTechnicians().then(setTechnicians).catch(() => {})
@@ -115,9 +117,9 @@ export default function MaintenanceWorkflowPage() {
 
   const ticketsByStatus = useMemo(() => {
     const map = {}
-    for (const status of KANBAN_COLUMNS) map[status] = []
+    for (const status of KANBAN_COLUMNS) map[normalizeStatus(status)] = []
     for (const ticket of tickets) {
-      if (map[ticket.status]) map[ticket.status].push(ticket)
+      map[normalizeStatus(ticket.status)]?.push(ticket)
     }
     return map
   }, [tickets])
@@ -274,12 +276,12 @@ export default function MaintenanceWorkflowPage() {
       ) : view === 'kanban' ? (
         <div className="flex gap-3 overflow-x-auto pb-4">
           {KANBAN_COLUMNS.map((status) => {
-            const color = MAINTENANCE_STATUS_COLORS[status]
-            const columnTickets = ticketsByStatus[status] || []
+            const color = getStatusMeta(status)
+            const columnTickets = ticketsByStatus[color.key] || []
             return (
               <div key={status} className="w-64 shrink-0">
                 <div className={`mb-2 flex items-center justify-between rounded-xl border px-3 py-2 ${color.bg} ${color.border}`}>
-                  <span className={`text-xs font-bold ${color.text}`}>{MAINTENANCE_STATUS_LABELS[status]}</span>
+                  <span className={`text-xs font-bold ${color.text}`}>{color.label}</span>
                   <span className={`rounded-full bg-surface px-2 py-0.5 text-[10px] font-bold ${color.text}`}>{columnTickets.length}</span>
                 </div>
                 <div className="space-y-2">
@@ -289,7 +291,12 @@ export default function MaintenanceWorkflowPage() {
                     </div>
                   ) : (
                     columnTickets.map((ticket) => (
-                      <TicketCard key={ticket.id} ticket={ticket} onOpen={setSelectedTicket} />
+                      <div key={ticket.id}>
+                        <TicketCard ticket={ticket} onOpen={setSelectedTicket} />
+                        <button type="button" onClick={() => setIntakeId(ticket.id)} className="mt-1 w-full rounded-lg border border-border bg-surface py-1 text-[11px] font-bold text-ink-soft hover:bg-canvas">
+                          الاستلام والفاتورة
+                        </button>
+                      </div>
                     ))
                   )}
                 </div>
@@ -311,18 +318,19 @@ export default function MaintenanceWorkflowPage() {
                   <th className="p-3">الحالة</th>
                   <th className="p-3">التكلفة</th>
                   <th className="p-3">تاريخ الإنشاء</th>
+                  <th className="p-3">الاستلام</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {tickets.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-ink-soft">
+                    <td colSpan={9} className="py-12 text-center text-ink-soft">
                       لا توجد طلبات مطابقة
                     </td>
                   </tr>
                 ) : (
                   tickets.map((ticket) => {
-                    const color = MAINTENANCE_STATUS_COLORS[ticket.status]
+                    const color = getStatusMeta(ticket.status)
                     return (
                       <tr
                         key={ticket.id}
@@ -336,13 +344,18 @@ export default function MaintenanceWorkflowPage() {
                         <td className="p-3"><TicketBadges ticket={ticket} /></td>
                         <td className="p-3">
                           <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${color.bg} ${color.text} ${color.border}`}>
-                            {MAINTENANCE_STATUS_LABELS[ticket.status]}
+                            {color.label}
                           </span>
                         </td>
                         <td className="p-3 font-mono font-bold text-emerald-700">
                           {ticket.actualCost != null ? `${ticket.actualCost.toFixed(2)} ج.م` : ticket.estimatedPrice != null ? `${ticket.estimatedPrice.toFixed(2)} ج.م (تقديري)` : '-'}
                         </td>
                         <td className="p-3 text-ink-soft">{new Date(ticket.createdAt).toLocaleDateString('ar-EG')}</td>
+                        <td className="p-3">
+                          <button type="button" onClick={(e) => { e.stopPropagation(); setIntakeId(ticket.id) }} className="font-bold text-emerald-700 underline">
+                            فتح
+                          </button>
+                        </td>
                       </tr>
                     )
                   })
@@ -359,6 +372,10 @@ export default function MaintenanceWorkflowPage() {
           onClose={() => setSelectedTicket(null)}
           onUpdated={handleTicketUpdated}
         />
+      )}
+
+      {intakeId !== null && (
+        <MaintenanceIntakeModal key={intakeId} requestId={intakeId} onClose={() => setIntakeId(null)} onChanged={loadTickets} />
       )}
 
       <CreateMaintenanceTicketModal

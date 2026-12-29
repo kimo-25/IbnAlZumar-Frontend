@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AlertCircle, Loader2, Printer, User, X } from 'lucide-react'
 import { createMaintenanceTicket, getMaintenanceReceipt } from '../../api/maintenanceWorkflowApi'
 import { openPrintWindow } from '../../utils/print/shared'
+import { getApiErrorMessage } from '../../utils/apiError'
 import { renderMaintenanceDeviceLabel, renderMaintenanceReceipt } from '../../utils/print/renderMaintenanceReceipt'
 
 const EMPTY_FORM = {
@@ -99,7 +100,7 @@ export default function CreateMaintenanceTicketModal({ isOpen, onClose, customer
 
       onClose()
     } catch (err) {
-      setError(err?.response?.data?.message || err?.message || 'تعذر إنشاء تذكرة الصيانة.')
+      setError(getApiErrorMessage(err, 'تعذر إنشاء تذكرة الصيانة.'))
     } finally {
       setSubmitting(false)
     }

@@ -101,3 +101,14 @@ export async function getMaintenanceReceipt(id) {
   const response = await axiosInstance.get(`/maintenance-workflow/${id}/receipt`)
   return response.data
 }
+
+export async function createMaintenanceRequestJson(payload) {
+  const response = await axiosInstance.post('/Maintenance/json', {
+    ...payload,
+    isQuickPartSale: false,
+    customerId: payload.customerId ? Number(payload.customerId) : null,
+    pickupDeliveryMethod: payload.pickupDeliveryMethod || 'InStoreDropOff',
+    source: payload.source || 'InStore',
+  })
+  return response.data
+}

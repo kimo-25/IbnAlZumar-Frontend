@@ -9,6 +9,7 @@ import {
 } from '../../api/maintenanceWorkflowApi'
 import { MAINTENANCE_STATUS_LABELS, MAINTENANCE_STATUS_COLORS, getAllowedNextStatuses } from '../../utils/maintenance/statusMachine'
 import { openPrintWindow } from '../../utils/print/shared'
+import { getApiErrorMessage } from '../../utils/apiError'
 import { renderMaintenanceDeviceLabel, renderMaintenanceReceipt } from '../../utils/print/renderMaintenanceReceipt'
 import TechnicianAssignModal from './TechnicianAssignModal'
 import PartUsageModal from './PartUsageModal'
@@ -32,7 +33,7 @@ export default function MaintenanceTicketDrawer({ ticket, onClose, onUpdated }) 
       const updated = await changeMaintenanceStatus(ticket.id, newStatus)
       onUpdated(updated)
     } catch (err) {
-      setError(err?.message || 'تعذر تغيير الحالة.')
+      setError(getApiErrorMessage(err, 'تعذر تغيير الحالة.'))
     } finally {
       setBusy(false)
     }
@@ -48,7 +49,7 @@ export default function MaintenanceTicketDrawer({ ticket, onClose, onUpdated }) 
       onUpdated(updated)
       setNewNote('')
     } catch (err) {
-      setError(err?.message || 'تعذر إضافة الملاحظة.')
+      setError(getApiErrorMessage(err, 'تعذر إضافة الملاحظة.'))
     } finally {
       setBusy(false)
     }
@@ -61,7 +62,7 @@ export default function MaintenanceTicketDrawer({ ticket, onClose, onUpdated }) 
       const updated = await setMaintenanceLaborCost(ticket.id, Number(laborCostInput) || 0)
       onUpdated(updated)
     } catch (err) {
-      setError(err?.message || 'تعذر حفظ قيمة المصنعية.')
+      setError(getApiErrorMessage(err, 'تعذر حفظ قيمة المصنعية.'))
     } finally {
       setBusy(false)
     }
@@ -74,7 +75,7 @@ export default function MaintenanceTicketDrawer({ ticket, onClose, onUpdated }) 
       const receipt = await getMaintenanceReceipt(ticket.id)
       openPrintWindow(renderMaintenanceReceipt(receipt))
     } catch (err) {
-      setError(err?.message || 'تعذر إنشاء الإيصال.')
+      setError(getApiErrorMessage(err, 'تعذر إنشاء الإيصال.'))
     } finally {
       setPrinting(false)
     }
@@ -85,7 +86,7 @@ export default function MaintenanceTicketDrawer({ ticket, onClose, onUpdated }) 
     try {
       openPrintWindow(renderMaintenanceDeviceLabel(ticket))
     } catch (err) {
-      setError(err?.message || 'تعذر إنشاء باركود الجهاز.')
+      setError(getApiErrorMessage(err, 'تعذر إنشاء باركود الجهاز.'))
     }
   }
 

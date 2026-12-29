@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { AlertCircle, Ban, CheckCircle2, Loader2, Plus, RotateCcw, Search, X } from 'lucide-react'
-import { getProducts } from '../../api/adminApi'
 import { getWarehouses } from '../../api/inventoryApi'
 import { useAuth } from '../../context/AuthContext'
+import { getApiErrorMessage } from '../../utils/apiError'
+import ProductSearchSelect from '../inventory/ProductSearchSelect'
 import {
   cancelPermit,
   createPermit,
@@ -11,15 +12,11 @@ import {
   receiveBackPermit,
 } from '../../api/maintenancePermitsApi'
 
-const EMPTY_ITEM = { mode: 'product', productId: '', description: '', quantity: '1' }
+const EMPTY_ITEM = { mode: 'product', product: null, description: '', quantity: '1' }
 
 function unwrapList(data) {
   if (Array.isArray(data)) return data
   return data?.items || data?.Items || data?.data || data?.$values || []
-}
-
-function getProductName(product) {
-  return product?.nameAr || product?.NameAr || product?.name || product?.Name || `منتج #${product?.id || product?.Id}`
 }
 
 function PermitStatusBadge({ status }) {
@@ -33,12 +30,33 @@ function PermitStatusBadge({ status }) {
   return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-bold ${meta.className}`}>{meta.label}</span>
 }
 
+// عمود الأصناف: أسماء أول صنفين × الكمية + "+N"، وبديلها عدد الأصناف لو الـ API ما رجّعش التفاصيل
+function PermitItemsCell({ permit }) {
+  const items = permit.items || permit.permitItems || []
+  if (items.length > 0) {
+    const visible = items.slice(0, 2)
+    const extra = items.length - visible.length
+    return (
+      <div className="space-y-0.5" title={items.map((i) => `${i.description || i.productName || '—'} × ${i.quantity}`).join('\n')}>
+        {visible.map((item, index) => (
+          <div key={index} className="flex items-center gap-1.5">
+            <span className="truncate font-semibold text-ink">{item.description || item.productName || `#${item.productId}`}</span>
+            <span className="shrink-0 rounded bg-canvas px-1.5 py-0.5 font-mono text-[10px] font-bold">× {item.quantity}</span>
+          </div>
+        ))}
+        {extra > 0 && <span className="text-[10px] font-bold text-emerald-700">+{extra} أصناف أخرى</span>}
+      </div>
+    )
+  }
+  const count = permit.itemsCount ?? permit.ItemsCount
+  return count ? <span className="font-semibold text-ink">{count} {count === 1 ? 'صنف' : 'أصناف'}</span> : '—'
+}
+
 export default function MaintenancePermitsTab({ technicians = [] }) {
   const { hasPermission } = useAuth()
   const canCreate = hasPermission('MaintenancePermits.Create')
   const canManage = hasPermission('MaintenancePermits.Manage')
   const [permits, setPermits] = useState([])
-  const [products, setProducts] = useState([])
   const [warehouses, setWarehouses] = useState([])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
@@ -59,9 +77,6 @@ export default function MaintenancePermitsTab({ technicians = [] }) {
   const [returnItems, setReturnItems] = useState([])
 
   useEffect(() => {
-    getProducts().then((data) => setProducts(unwrapList(data))).catch((err) => {
-      console.warn('تعذر تحميل منتجات إذن التسليم:', err)
-    })
     getWarehouses().then((data) => setWarehouses(unwrapList(data)))
   }, [])
 
@@ -77,7 +92,7 @@ export default function MaintenancePermitsTab({ technicians = [] }) {
     try {
       setPermits(unwrapList(await getPermits({ status: status || undefined, search: search.trim() || undefined })))
     } catch (err) {
-      setError(err?.response?.data?.message || 'تعذر تحميل أذونات التسليم.')
+      setError(getApiErrorMessage(err, 'تعذر تحميل أذونات التسليم.'))
     } finally {
       setLoading(false)
     }
@@ -95,7 +110,7 @@ export default function MaintenancePermitsTab({ technicians = [] }) {
     setError('')
     const invalidItem = createForm.items.some((item) =>
       !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0 ||
-      (item.mode === 'product' && (!Number.isInteger(Number(item.productId)) || Number(item.productId) <= 0)) ||
+      (item.mode === 'product' && !item.product?.productId) ||
       (item.mode === 'custom' && !item.description.trim())
     )
     if (!createForm.warehouseId || !createForm.technicianName.trim() || invalidItem) {
@@ -110,20 +125,17 @@ export default function MaintenancePermitsTab({ technicians = [] }) {
         technicianName: createForm.technicianName.trim(),
         warehouseId: Number(createForm.warehouseId),
         notes: createForm.notes,
-        items: createForm.items.map((item) => {
-          const product = products.find((row) => String(row.id || row.Id) === String(item.productId))
-          return {
-            productId: item.mode === 'product' ? Number(item.productId) : null,
-            description: item.mode === 'custom' ? item.description.trim() : (product ? getProductName(product) : null),
-            quantity: Number(item.quantity),
-          }
-        }),
+        items: createForm.items.map((item) => ({
+          productId: item.mode === 'product' ? Number(item.product.productId) : null,
+          description: item.mode === 'custom' ? item.description.trim() : (item.product?.name || null),
+          quantity: Number(item.quantity),
+        })),
       })
       setCreateOpen(false)
       setCreateForm({ technicianId: '', technicianName: '', warehouseId: '', notes: '', items: [{ ...EMPTY_ITEM }] })
       await loadPermits()
     } catch (err) {
-      setError(err?.response?.data?.message || 'تعذر إنشاء إذن التسليم.')
+      setError(getApiErrorMessage(err, 'تعذر إنشاء إذن التسليم.'))
     } finally {
       setSaving(false)
     }
@@ -145,7 +157,7 @@ export default function MaintenancePermitsTab({ technicians = [] }) {
         return { permitItemId: id, quantityReturned: String(Math.max(quantity - alreadyReturned, 0)) }
       }))
     } catch (err) {
-      setError(err?.response?.data?.message || 'تعذر تحميل تفاصيل الإذن.')
+      setError(getApiErrorMessage(err, 'تعذر تحميل تفاصيل الإذن.'))
     } finally {
       setSaving(false)
     }
@@ -173,7 +185,7 @@ export default function MaintenancePermitsTab({ technicians = [] }) {
       setReceivingPermit(null)
       await loadPermits()
     } catch (err) {
-      setError(err?.response?.data?.message || 'تعذر تسجيل استلام الأصناف.')
+      setError(getApiErrorMessage(err, 'تعذر تسجيل استلام الأصناف.'))
     } finally {
       setSaving(false)
     }
@@ -192,7 +204,7 @@ export default function MaintenancePermitsTab({ technicians = [] }) {
       await cancelPermit(permit.id || permit.Id, reason.trim())
       await loadPermits()
     } catch (err) {
-      setError(err?.response?.data?.message || 'تعذر إلغاء الإذن.')
+      setError(getApiErrorMessage(err, 'تعذر إلغاء الإذن.'))
     } finally {
       setSaving(false)
     }
@@ -271,8 +283,8 @@ export default function MaintenancePermitsTab({ technicians = [] }) {
                     <td className="p-3 font-mono font-bold text-ink">#{permit.permitNumber || permit.number || id}</td>
                     <td className="p-3 font-semibold text-ink">{permit.technicianName || permit.technician?.fullName || '—'}</td>
                     <td className="p-3 text-ink-soft">{permit.warehouseName || permit.warehouse?.name || '—'}</td>
-                    <td className="p-3 text-ink-soft">
-                      {(permit.items || permit.permitItems || []).map((item) => item.description || item.productName || `#${item.productId}`).join('، ') || '—'}
+                    <td className="max-w-64 p-3 text-ink-soft">
+                      <PermitItemsCell permit={permit} />
                     </td>
                     <td className="p-3"><PermitStatusBadge status={permit.status} /></td>
                     <td className="max-w-48 truncate p-3 text-ink-soft" title={permit.notes || ''}>{permit.notes || '—'}</td>
@@ -373,24 +385,20 @@ export default function MaintenancePermitsTab({ technicians = [] }) {
                 <div key={index} className="grid gap-2 rounded-xl border border-border bg-canvas p-3 sm:grid-cols-[130px_1fr_100px_90px]">
                   <select
                     value={item.mode}
-                    onChange={(event) => updateCreateItem(index, { mode: event.target.value, productId: '', description: '' })}
+                    onChange={(event) => updateCreateItem(index, { mode: event.target.value, product: null, description: '' })}
                     className="rounded-lg border border-border bg-surface p-2 text-xs"
                   >
                     <option value="product">منتج كتالوج</option>
                     <option value="custom">جهاز / وصف يدوي</option>
                   </select>
                   {item.mode === 'product' ? (
-                    <select
-                      required
-                      value={item.productId}
-                      onChange={(event) => updateCreateItem(index, { productId: event.target.value })}
-                      className="rounded-lg border border-border bg-surface p-2 text-xs"
-                    >
-                      <option value="">اختر منتجاً</option>
-                      {products.map((product) => (
-                        <option key={product.id || product.Id} value={product.id || product.Id}>{getProductName(product)}</option>
-                      ))}
-                    </select>
+                    <ProductSearchSelect
+                      value={item.product}
+                      onChange={(product) => updateCreateItem(index, { product })}
+                      warehouseId={createForm.warehouseId}
+                      requireStock
+                      placeholder={createForm.warehouseId ? 'ابحث بالاسم أو الـ SKU...' : 'اختر المستودع أولاً ثم ابحث...'}
+                    />
                   ) : (
                     <input
                       required

@@ -4,6 +4,7 @@ import { formatCurrency } from '../../utils/catalog'
 import { handleImageError } from '../../utils/imageHelper'
 import { resolveMaintenanceImageUrls } from '../../utils/mediaUrl'
 import { getMaintenanceStatusMeta, getDeliveryMethodLabel } from '../../constants/maintenance'
+import { getMaintenanceStatusDisplay, EXTRA_MAINTENANCE_STATUS_OPTIONS } from '../../utils/maintenance/statusDisplay'
 
 // عدد الصور المصغّرة الظاهرة في صف الجدول قبل تجميع الباقي في شارة "+N"
 const MAX_VISIBLE_THUMBS = 3
@@ -90,6 +91,9 @@ export default function MaintenanceInquiriesTab({ requests, loading, error, filt
           <option value="3">تمت الموافقة</option>
           <option value="4">مرفوض</option>
           <option value="5">تم الانتهاء</option>
+          {EXTRA_MAINTENANCE_STATUS_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>{option.label}</option>
+          ))}
         </select>
         <select
           value={filters.technicianId}
@@ -146,7 +150,7 @@ export default function MaintenanceInquiriesTab({ requests, loading, error, filt
               </thead>
               <tbody className="divide-y divide-border">
                 {filtered.map((item) => {
-                  const meta = getMaintenanceStatusMeta(item.status)
+                  const meta = getMaintenanceStatusDisplay(item.status, getMaintenanceStatusMeta)
                   const StatusIcon = meta.icon
                   // مصفوفة موحّدة عبر resolveMaintenanceImageUrls: تقرأ imageUrls
                   // (أو imageUrl كـ fallback للطلبات القديمة) وتعيد بناء كل رابط
