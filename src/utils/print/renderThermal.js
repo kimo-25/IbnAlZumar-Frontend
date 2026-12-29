@@ -1,5 +1,6 @@
 // File: src/utils/print/renderThermal.js
 import { escapeHtml, formatMoney, formatCairoTimestamp } from './shared'
+import { STORE_INFO, INVOICE_TERMS } from './storeInfo'
 
 // Thermal 80mm / 58mm receipt: monospace, no borders/background colors (thermal printers
 // ignore background-color anyway), ≤ 42 chars/line at 80mm (≤ 32 at 58mm), cut-line spacer.
@@ -51,7 +52,9 @@ export function renderThermalReceipt(invoice, customer, { widthMm = 80 } = {}) {
 </style>
 </head>
 <body onload="window.focus()">
-  <div class="center bold">ابن الزمر — Ibn Al-Zumar</div>
+  <div class="center bold">${escapeHtml(STORE_INFO.name)}</div>
+  ${STORE_INFO.address ? `<div class="center">${escapeHtml(STORE_INFO.address)}</div>` : ''}
+  ${(STORE_INFO.phones || []).length ? `<div class="center">${escapeHtml(STORE_INFO.phones.join(' / '))}</div>` : ''}
   <div class="center">فاتورة نقاط بيع</div>
   <div class="divider"></div>
   <div class="line"><span>رقم الفاتورة</span><span>${escapeHtml(invoice.orderNumber)}</span></div>
@@ -71,6 +74,7 @@ export function renderThermalReceipt(invoice, customer, { widthMm = 80 } = {}) {
     <div class="line"><span>الإجمالي</span><span>${formatMoney(invoice.total)}</span></div>
   </div>
   <div class="divider"></div>
+  <div class="center footer">${escapeHtml(INVOICE_TERMS)}</div>
   <div class="center footer">شكراً لتعاملكم معنا</div>
   <div class="cut-space"></div>
 </body>

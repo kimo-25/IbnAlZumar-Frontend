@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, CheckCircle2, CircleOff, Loader2, Pencil, Plus, Search, Warehouse as WarehouseIcon } from 'lucide-react'
 import { getWarehouses, updateWarehouse } from '../../api/inventoryApi'
 import { useAuth } from '../../context/AuthContext'
+import { getApiErrorMessage } from '../../utils/apiError'
 import WarehouseFormModal, { getTierKey, getTierLabel } from '../../components/inventory/WarehouseFormModal'
 
 const TIER_BADGE = {
@@ -64,7 +65,7 @@ export default function WarehousesPage() {
       })
       await load()
     } catch (err) {
-      setBanner({ type: 'error', message: err?.response?.data?.message || 'تعذر تغيير حالة المخزن' })
+      setBanner({ type: 'error', message: getApiErrorMessage(err, 'تعذر تغيير حالة المخزن') })
     } finally {
       setTogglingId(null)
     }

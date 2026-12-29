@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, ChevronDown, Loader2, Warehouse as WarehouseIcon, X } from 'lucide-react'
 import { createWarehouse, updateWarehouse } from '../../api/inventoryApi'
+import { getApiErrorMessage } from '../../utils/apiError'
 
 export const TIER_OPTIONS = [
   { value: 1, key: 'MainCentral', label: 'مركزي رئيسي' },
@@ -18,16 +19,6 @@ export function getTierKey(warehouse) {
 
 export function getTierLabel(warehouse) {
   return TIER_OPTIONS.find((t) => t.key === getTierKey(warehouse))?.label ?? ''
-}
-
-function extractError(err, fallback) {
-  const data = err?.response?.data
-  if (data?.message) return data.message
-  if (data?.errors && typeof data.errors === 'object') {
-    const first = Object.values(data.errors).flat()[0]
-    if (first) return String(first)
-  }
-  return fallback
 }
 
 const inputClass =
@@ -117,7 +108,7 @@ export default function WarehouseFormModal({ open, warehouse = null, warehouses 
         : await createWarehouse(payload)
       onSaved?.(saved)
     } catch (err) {
-      setError(extractError(err, isEdit ? 'تعذر تعديل المخزن' : 'تعذر إضافة المخزن'))
+      setError(getApiErrorMessage(err, isEdit ? 'تعذر تعديل المخزن' : 'تعذر إضافة المخزن'))
     } finally {
       setSaving(false)
     }

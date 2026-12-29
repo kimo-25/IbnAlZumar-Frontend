@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>AS App Icon</title>
+
+  <defs>
+    <clipPath id="circle">
+      <circle cx="256" cy="256" r="256"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#circle)">
+    <!-- Background -->
+    <circle cx="256" cy="256" r="256" fill="#0F172A"/>
+
+    <!-- White A -->
+    <path
+      fill="#FFFFFF"
+      fill-rule="evenodd"
+      d="
+        M76 405
+        L197 151
+        Q222 100 256 100
+        Q290 100 315 151
+        L436 405
+        L363 405
+        L256 179
+        L149 405
+        Z
+
+        M181 324
+        L331 324
+        L306 271
+        L206 271
+        Z
+      "
+    />
+
+    <!-- Horse-inspired upper detail -->
+    <path
+      fill="#FFFFFF"
+      d="
+        M214 143
+        Q225 116 255 116
+        L282 116
+        L287 132
+        Q306 142 310 126
+        L310 115
+        L333 115
+        L333 133
+        L353 151
+        L369 174
+        L355 195
+        L375 222
+        L399 225
+        L399 255
+        L374 261
+        L344 205
+        Q330 179 307 164
+        L281 164
+        Q271 164 271 177
+        L271 199
+        L249 199
+        L249 175
+        Q249 148 276 148
+        L295 148
+        Q260 126 232 151
+        Z
+      "
+    />
+
+    <!-- Golden S -->
+    <path
+      fill="#D4AF37"
+      stroke="#0F172A"
+      stroke-width="3"
+      stroke-linejoin="round"
+      d="
+        M199 145
+        C166 145 143 173 143 207
+        C143 245 171 267 220 284
+        L263 299
+        C293 310 308 325 308 345
+        C308 370 286 388 256 388
+        C225 388 201 369 197 340
+        L160 340
+        C164 387 202 416 254 416
+        C308 416 348 386 348 341
+        C348 306 325 281 281 265
+        L230 247
+        C198 236 181 224 181 201
+        C181 182 195 169 214 169
+        L214 145
+        C209 145 204 145 199 145
+        Z
+      "
+    />
+
+    <!-- S highlight -->
+    <path
+      fill="none"
+      stroke="#E8CA68"
+      stroke-width="2"
+      opacity="0.65"
+      d="
+        M199 155
+        C176 159 159 180 159 207
+      "
+    />
+  </g>
+</svg>
